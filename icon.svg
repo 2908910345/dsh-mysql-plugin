@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="MySQL database">
+  <defs>
+    <linearGradient id="db-body" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#3d8bd4"/>
+      <stop offset="1" stop-color="#1b5a96"/>
+    </linearGradient>
+  </defs>
+  <ellipse cx="32" cy="14" rx="19" ry="7" fill="#5aa6e8"/>
+  <path d="M13 14v32c0 4 8.5 7 19 7s19-3 19-7V14" fill="url(#db-body)"/>
+  <ellipse cx="32" cy="14" rx="19" ry="7" fill="none" stroke="#dcecfa" stroke-width="2"/>
+  <path d="M13 25c0 4 8.5 7 19 7s19-3 19-7" fill="none" stroke="#dcecfa" stroke-width="2" opacity="0.85"/>
+  <path d="M13 37c0 4 8.5 7 19 7s19-3 19-7" fill="none" stroke="#dcecfa" stroke-width="2" opacity="0.6"/>
+  <circle cx="45" cy="42" r="9" fill="#0f3f6d"/>
+  <path d="M41.5 42.2l2.6 2.6 4.6-5.1" fill="none" stroke="#8fe0a8" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

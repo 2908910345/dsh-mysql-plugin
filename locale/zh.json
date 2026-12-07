@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "MySQL 数据库",
+    "description": "让 AI 在当前对话中查询并分析本地 MySQL 的一个数据库（只读、按会话绑定）。",
+    "detail": "docs/DETAIL.md"
+  }
+}
