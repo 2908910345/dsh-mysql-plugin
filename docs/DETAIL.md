@@ -21,6 +21,15 @@
 | `mysql_schema` | 表清单 / 指定表的列、主键、索引、默认值、注释 |
 | `mysql_query` | 执行单条只读 SQL（SELECT / SHOW / DESC / EXPLAIN / WITH） |
 
+## 版本支持
+
+| DSH 版本 | 状态 |
+|---|---|
+| 0.2.2-alpha.2 ～ 0.2.2-rc.5 | 支持。设置页不可用，配置走「插件 → MySQL 数据库」或输入框 `🗄 → ⚙ 连接设置` |
+| 0.2.3-alpha.1 ～ 0.2.3-alpha.4 | 支持。额外提供「设置 → 数据库连接」页 |
+
+`engines.dsh` 为 `>=0.2.2-alpha.2 <0.2.3-0 || >=0.2.3-alpha.1 <0.3.0`。运行时只用 Cordis 的 `ctx` 和 `mysql2`，不 import 其它 DSH 包；两个版本之间的差异（设置槽位、Web 路由鉴权）都有兼容分支。
+
 ## 边界
 
 - **只读**：语句白名单 + 每条连接 `SET SESSION TRANSACTION READ ONLY`，不接受写语句；建议再配一个只有 SELECT 权限的 MySQL 账号。
