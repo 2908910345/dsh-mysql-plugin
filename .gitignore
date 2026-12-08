@@ -1,0 +1,4 @@
+node_modules/
+*.log
+mysql-exports/
+*.orig-bridge

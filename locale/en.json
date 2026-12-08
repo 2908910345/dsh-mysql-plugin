@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "MySQL database",
+    "description": "Let the AI query and analyze one local MySQL database per conversation (read-only, bound per session).",
+    "detail": "docs/DETAIL.md"
+  }
+}
