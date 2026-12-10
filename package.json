@@ -1,6 +1,6 @@
 {
   "name": "dsh-mysql-plugin",
-  "version": "0.3.1",
+  "version": "0.3.2",
   "description": "Query and analyze one local MySQL database per conversation (read-only), with schema, DDL, profiling and CSV/JSON/XLSX exports.",
   "type": "module",
   "main": "index.js",

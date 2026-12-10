@@ -251,7 +251,10 @@ window.__ModuleLoader__.load({
             }),
           })
           if (data.ok === true) {
-            setStatus({ tone: 'ok', text: `连接成功，可访问 ${data.databases} 个数据库。` })
+            setStatus({
+              tone: 'ok',
+              text: `连接成功，可访问 ${data.databases} 个数据库${data.serverVersion ? `（${data.serverVersion}）` : ''}。`,
+            })
           } else {
             setStatus({ tone: 'error', text: String(data.error || '连接失败') })
           }

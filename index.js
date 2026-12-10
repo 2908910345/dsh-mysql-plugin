@@ -1418,9 +1418,15 @@ export function apply(ctx, config) {
             multipleStatements: false,
             charset: 'utf8mb4',
           })
-          const [rows] = await connection.query('SELECT COUNT(*) AS databases FROM information_schema.SCHEMATA')
-          const databases = Array.isArray(rows) && rows.length > 0 ? toInteger(rows[0].databases) : 0
-          return reply(res, 200, { ok: true, databases })
+          // `DATABASES` is a reserved word in MySQL 5.7/8.0, so it cannot be
+          // used as an unquoted alias; `schemaCount` is valid on every server.
+          const [rows] = await connection.query(
+            'SELECT COUNT(*) AS schemaCount, VERSION() AS serverVersion FROM information_schema.SCHEMATA',
+          )
+          const first = Array.isArray(rows) && rows.length > 0 ? rows[0] : undefined
+          const databases = first ? toInteger(first.schemaCount ?? Object.values(first)[0]) : 0
+          const serverVersion = first && first.serverVersion !== undefined ? String(first.serverVersion) : ''
+          return reply(res, 200, { ok: true, databases, serverVersion })
         } catch (cause) {
           return reply(res, 200, { ok: false, error: describeFailure('连接失败：', cause) })
         } finally {

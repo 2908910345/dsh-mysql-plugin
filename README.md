@@ -17,7 +17,7 @@
 在 DSH 的 **插件（Plugins）→ 添加插件** 里填：
 
 ```
-dsh-mysql-plugin@0.3.1
+dsh-mysql-plugin@0.3.2
 ```
 
 或只填 `dsh-mysql-plugin`（取最新版）。安装后新开一个对话，在输入框左侧点 `🗄 选择数据库`；第一次使用先在配置里填账号密码。
@@ -34,7 +34,7 @@ dsh-mysql-plugin@0.3.1
 https://github.com/2908910345/dsh-mysql-plugin
 ```
 
-也可以填 `github:2908910345/dsh-mysql-plugin`，或者固定到标签/提交：`https://github.com/2908910345/dsh-mysql-plugin#v0.3.1`。
+也可以填 `github:2908910345/dsh-mysql-plugin`，或者固定到标签/提交：`https://github.com/2908910345/dsh-mysql-plugin#v0.3.2`。
 安装器会用 `git ls-remote` 检查仓库可达性，然后交给 pnpm 安装，依赖（`mysql2`）会一起装好。
 
 > Git 安装的包 DSH **不会**自动检查新提交；分支/标签 spec 也不能用插件页的「更新」。升级时要先移除再安装，或改用 npm 版本。
@@ -108,6 +108,11 @@ https://github.com/2908910345/dsh-mysql-plugin
 `engines.dsh` 声明为 `>=0.2.2-alpha.2 <0.2.3-0 || >=0.2.3-alpha.1 <0.3.0`（两段并集：npm semver 的预发布规则要求每个小版本的比较器里都带预发布标签，否则 `0.2.3-alpha.x` 会被误判为不满足）。插件运行时只用 Cordis 的 `ctx` 与 `mysql2`，不 import 其它 DSH 包，所以对同大版本的内部重构不敏感；0.2.2 与 0.2.3 的差异（设置槽位、Web 路由鉴权）都在代码里做了兼容分支。
 
 不在范围内（例如 0.2.1 及更早）会被安装器判为 `incompatible-version` 而拒绝；确实要用可以加版本豁免（version exemption），但未做验证。
+
+## 更新记录
+
+- **0.3.2**：修复「测试连接」在 MySQL 8.0 / 5.7 上报 `ER_PARSE_ERROR`（`AS databases` 中的 `DATABASES` 是保留字），连接成功后同时显示服务器版本。
+- **0.3.1**：包名从 `@local/dsh-mysql` 改为 `dsh-mysql-plugin`，准备发布到 npm。
 
 ## 开发
 
