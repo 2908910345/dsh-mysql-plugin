@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "MySQL database",
-    "description": "Let the AI query and analyze one local MySQL database per conversation (read-only, bound per session).",
+    "description": "Query and analyze one local MySQL database per conversation (read-only), with schema, DDL, profiling and CSV/JSON/XLSX exports.",
     "detail": "docs/DETAIL.md"
   }
 }

@@ -1,7 +1,7 @@
 {
   "name": "@local/dsh-mysql",
-  "version": "0.2.0",
-  "description": "Let the AI query and analyze one local MySQL database per conversation (read-only).",
+  "version": "0.3.0",
+  "description": "Query and analyze one local MySQL database per conversation (read-only), with schema, DDL, profiling and CSV/JSON/XLSX exports.",
   "type": "module",
   "main": "index.js",
   "license": "MIT",
@@ -19,7 +19,11 @@
     "sql"
   ],
   "engines": {
+    "node": ">=20",
     "dsh": ">=0.2.2-alpha.2 <0.2.3-0 || >=0.2.3-alpha.1 <0.3.0"
+  },
+  "scripts": {
+    "test": "node --test test/util.test.js test/query.test.js test/xlsx.test.js"
   },
   "exports": {
     ".": "./index.js",
@@ -30,6 +34,7 @@
   "files": [
     "index.js",
     "client.js",
+    "lib",
     "cordis.patch.yml",
     "locale/*.json",
     "docs",
@@ -42,6 +47,11 @@
   },
   "peerDependencies": {
     "@deepseek-ai/schemastery": ">=3.18.0"
+  },
+  "peerDependenciesMeta": {
+    "@deepseek-ai/schemastery": {
+      "optional": true
+    }
   },
   "publishConfig": {
     "access": "public"

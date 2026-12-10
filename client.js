@@ -19,6 +19,12 @@ window.__ModuleLoader__.load({
     const STATE_URL = '/api/dsh-mysql/state'
     const BIND_URL = '/api/dsh-mysql/bind'
     const CONFIG_URL = '/api/dsh-mysql/config'
+    const TEST_URL = '/api/dsh-mysql/config/test'
+    const EXPORT_FORMATS = ['csv', 'json', 'jsonl', 'xlsx']
+    const INLINE_ROW_LIMIT = 5000
+    const PREVIEW_ROW_LIMIT = 200
+    const REQUEST_TIMEOUT_MS = 15000
+    const SAVE_TIMEOUT_MS = 20000
 
     const STYLE = [
       '.mysql-db-root { position: relative; display: inline-flex; align-items: center; }',
@@ -71,7 +77,7 @@ window.__ModuleLoader__.load({
       '}',
       '.mysql-form-input:focus { outline: none; border-color: var(--dsw-alias-brand-primary); }',
       '.mysql-form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }',
-      '.mysql-form-actions { display: flex; align-items: center; gap: 10px; }',
+      '.mysql-form-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }',
       '.mysql-form-save {',
       '  padding: 7px 16px; border: 0; border-radius: 7px; cursor: pointer;',
       '  background: var(--dsw-alias-brand-primary); color: var(--dsw-alias-bg-base);',
@@ -83,6 +89,7 @@ window.__ModuleLoader__.load({
       '  border: 1px solid var(--dsw-alias-border-l1); color: var(--dsw-alias-label-primary);',
       '  font: inherit; font-size: 13px;',
       '}',
+      '.mysql-form-test[disabled] { opacity: 0.55; cursor: progress; }',
       '.mysql-form-status { font-size: 12px; line-height: 1.4; word-break: break-word; }',
       '.mysql-page { display: flex; flex-direction: column; gap: 18px; max-width: 560px; }',
       '.mysql-page-title { font-size: 15px; font-weight: 600; color: var(--dsw-alias-label-primary); }',
@@ -90,22 +97,60 @@ window.__ModuleLoader__.load({
       '.mysql-page-hint { color: var(--dsw-alias-label-secondary); font-size: 12px; line-height: 1.6; }',
     ].join('\n')
 
-    async function readJson(url, options) {
+    function formatSize(bytes) {
+      const value = typeof bytes === 'number' && Number.isFinite(bytes) ? bytes : 0
+      if (value < 1024) return `${Math.trunc(value)} B`
+      const units = ['KB', 'MB', 'GB', 'TB']
+      let amount = value / 1024
+      let unit = 0
+      while (amount >= 1024 && unit < units.length - 1) {
+        amount /= 1024
+        unit += 1
+      }
+      return `${Math.round(amount * 10) / 10} ${units[unit]}`
+    }
+
+    function delay(ms) {
+      return new Promise(resolve => window.setTimeout(resolve, ms))
+    }
+
+    async function readJson(url, options = {}) {
+      const controller = new AbortController()
+      const timer = window.setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS)
+      const external = options.signal
+      const forwardAbort = () => controller.abort()
+      if (external !== undefined && external !== null) {
+        if (external.aborted) controller.abort()
+        else external.addEventListener('abort', forwardAbort)
+      }
       const bridge = window.__DSH_MYSQL_BRIDGE__
       const token = bridge !== null && typeof bridge === 'object' && typeof bridge.token === 'string' ? bridge.token : ''
-      const response = await fetch(url, {
-        ...options,
-        headers: {
-          ...token === '' ? {} : { 'x-dsh-mysql-token': token },
-          ...options?.headers,
-        },
-      })
-      if (!response.ok) {
-        const error = new Error(`HTTP ${response.status}`)
-        error.status = response.status
-        throw error
+      try {
+        const response = await fetch(url, {
+          ...options,
+          signal: controller.signal,
+          headers: {
+            ...token === '' ? {} : { 'x-dsh-mysql-token': token },
+            ...options.headers,
+          },
+        })
+        if (!response.ok) {
+          let detail = ''
+          try {
+            const body = await response.json()
+            if (body !== null && typeof body === 'object' && typeof body.error === 'string') detail = body.error
+          } catch {
+            // the body was not JSON
+          }
+          const error = new Error(detail === '' ? `HTTP ${response.status}` : detail)
+          error.status = response.status
+          throw error
+        }
+        return response.json()
+      } finally {
+        window.clearTimeout(timer)
+        if (external !== undefined && external !== null) external.removeEventListener('abort', forwardAbort)
       }
-      return response.json()
     }
 
     function Field(props) {
@@ -125,6 +170,28 @@ window.__ModuleLoader__.load({
       ])
     }
 
+    function SelectField(props) {
+      return h('label', { className: 'mysql-form-row' }, [
+        h('span', { key: 'label', className: 'mysql-form-label' }, props.label),
+        h('select', {
+          key: 'select',
+          className: 'mysql-form-input',
+          value: props.value,
+          onChange: event => props.onChange(event.target.value),
+        }, props.options.map(option => h('option', { key: option, value: option }, option.toUpperCase()))),
+        props.hint === undefined ? null : h('span', { key: 'hint', className: 'mysql-form-hint' }, props.hint),
+      ])
+    }
+
+    function parseDatabases(text) {
+      return [...new Set(
+        String(text)
+          .split(/[\s,，;；]+/)
+          .map(entry => entry.trim())
+          .filter(entry => entry !== ''),
+      )]
+    }
+
     function ConnectionForm(props) {
       const compact = props.compact === true
       const [loaded, setLoaded] = React.useState(false)
@@ -135,19 +202,25 @@ window.__ModuleLoader__.load({
       const [passwordMode, setPasswordMode] = React.useState('keep')
       const [hasPassword, setHasPassword] = React.useState(false)
       const [defaultDatabase, setDefaultDatabase] = React.useState('')
-      const [maxRows, setMaxRows] = React.useState('200')
+      const [databasesText, setDatabasesText] = React.useState('')
+      const [exportFormat, setExportFormat] = React.useState('csv')
+      const [maxRows, setMaxRows] = React.useState('0')
       const [queryTimeoutMs, setQueryTimeoutMs] = React.useState('15000')
+      const [supported, setSupported] = React.useState(true)
       const [busy, setBusy] = React.useState(false)
       const [status, setStatus] = React.useState({ tone: 'idle', text: '' })
 
-      const applyConfig = data => {
+      const applyConfig = (data) => {
         setHost(typeof data.host === 'string' ? data.host : '127.0.0.1')
         setPort(String(data.port ?? 3306))
         setUser(typeof data.user === 'string' ? data.user : 'root')
         setHasPassword(data.hasPassword === true)
         setDefaultDatabase(typeof data.defaultDatabase === 'string' ? data.defaultDatabase : '')
-        setMaxRows(String(data.maxRows ?? 200))
+        setDatabasesText(Array.isArray(data.databases) ? data.databases.join(', ') : '')
+        setExportFormat(EXPORT_FORMATS.includes(data.exportFormat) ? data.exportFormat : 'csv')
+        setMaxRows(String(data.maxRows ?? 0))
         setQueryTimeoutMs(String(data.queryTimeoutMs ?? 15000))
+        setSupported(data.supported !== false)
         setLoaded(true)
       }
 
@@ -164,24 +237,9 @@ window.__ModuleLoader__.load({
       }, [load])
 
       const test = async () => {
-        setStatus({ tone: 'idle', text: '正在连接…' })
+        setStatus({ tone: 'idle', text: '正在用当前表单的值测试连接…' })
         try {
-          const data = await readJson(`${STATE_URL}?sessionId=`)
-          if (data.ok === true) {
-            setStatus({ tone: 'ok', text: `连接成功，可访问 ${data.databases.length} 个数据库。` })
-          } else {
-            setStatus({ tone: 'error', text: String(data.error || '连接失败') })
-          }
-        } catch (error) {
-          setStatus({ tone: 'error', text: '连接失败，请检查主机、端口与账号。' })
-        }
-      }
-
-      const save = async () => {
-        setBusy(true)
-        setStatus({ tone: 'idle', text: '正在保存…' })
-        try {
-          await readJson(CONFIG_URL, {
+          const data = await readJson(TEST_URL, {
             method: 'POST',
             headers: { 'content-type': 'application/json' },
             body: JSON.stringify({
@@ -190,28 +248,92 @@ window.__ModuleLoader__.load({
               user,
               passwordMode,
               password,
-              defaultDatabase,
-              maxRows: Number(maxRows),
-              queryTimeoutMs: Number(queryTimeoutMs),
             }),
           })
-          setBusy(false)
-          setStatus({ tone: 'ok', text: '已保存，插件正在重新加载…' })
-          setPassword('')
-          setPasswordMode('keep')
-          window.setTimeout(() => {
-            load()
-            window.dispatchEvent(new CustomEvent('dsh-mysql:config-saved'))
-            if (typeof props.onSaved === 'function') props.onSaved()
-          }, 2500)
-        } catch (error) {
-          setBusy(false)
-          if (error && error.status === 400) {
-            setStatus({ tone: 'error', text: '有字段不合法，请检查端口、行数与超时。' })
+          if (data.ok === true) {
+            setStatus({ tone: 'ok', text: `连接成功，可访问 ${data.databases} 个数据库。` })
           } else {
-            setStatus({ tone: 'error', text: '保存失败：当前部署不能写入插件配置。' })
+            setStatus({ tone: 'error', text: String(data.error || '连接失败') })
+          }
+        } catch (error) {
+          setStatus({ tone: 'error', text: `连接失败：${error && error.message ? error.message : '请检查主机、端口与账号'}` })
+        }
+      }
+
+      const waitForReload = React.useCallback(async (expected, expectPassword) => {
+        const deadline = Date.now() + SAVE_TIMEOUT_MS
+        while (Date.now() < deadline) {
+          await delay(700)
+          try {
+            const data = await readJson(CONFIG_URL)
+            if (data.supported === false) continue
+            const matches = String(data.host) === expected.host
+              && Number(data.port) === expected.port
+              && String(data.user) === expected.user
+              && String(data.defaultDatabase ?? '') === expected.defaultDatabase
+              && Number(data.maxRows) === expected.maxRows
+              && Number(data.queryTimeoutMs) === expected.queryTimeoutMs
+              && String(data.exportFormat ?? 'csv') === expected.exportFormat
+              && (expectPassword === null || data.hasPassword === expectPassword)
+              && parseDatabases(Array.isArray(data.databases) ? data.databases.join(',') : '').join('|') === expected.databases.join('|')
+            if (matches) return true
+          } catch {
+            // the plugin is restarting; keep polling
           }
         }
+        return false
+      }, [])
+
+      const save = async () => {
+        setBusy(true)
+        setStatus({ tone: 'idle', text: '正在保存…' })
+        const expected = {
+          host: host.trim(),
+          port: Number(port),
+          user: user.trim(),
+          defaultDatabase: defaultDatabase.trim(),
+          databases: parseDatabases(databasesText),
+          exportFormat,
+          maxRows: Number(maxRows),
+          queryTimeoutMs: Number(queryTimeoutMs),
+        }
+        const expectPassword = passwordMode === 'set' ? true : passwordMode === 'clear' ? false : null
+        let failure = ''
+        try {
+          await readJson(CONFIG_URL, {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({
+              ...expected,
+              passwordMode,
+              password,
+            }),
+          })
+        } catch (error) {
+          // A restart can drop the reply; polling below decides the outcome.
+          // Only validation (400) and "no config editor" (503) are final.
+          if (error && (error.status === 400 || error.status === 503)) {
+            failure = error.message
+          }
+        }
+        if (failure !== '') {
+          setBusy(false)
+          setStatus({ tone: 'error', text: `保存失败：${failure}` })
+          return
+        }
+        const confirmed = await waitForReload(expected, expectPassword)
+        setBusy(false)
+        if (!confirmed) {
+          setStatus({ tone: 'error', text: '保存请求已发出，但插件没有在 20 秒内重新加载；请刷新页面后再检查配置。' })
+          return
+        }
+        setStatus({ tone: 'ok', text: '已保存。' })
+        setPassword('')
+        setPasswordMode('keep')
+        if (expectPassword !== null) setHasPassword(expectPassword)
+        window.dispatchEvent(new CustomEvent('dsh-mysql:config-saved'))
+        if (typeof props.onSaved === 'function') props.onSaved()
+        load()
       }
 
       const statusClass = status.tone === 'ok'
@@ -238,7 +360,7 @@ window.__ModuleLoader__.load({
           hint: passwordHint,
           onChange: (value) => {
             setPassword(value)
-            if (value !== '') setPasswordMode('set')
+            setPasswordMode(value === '' ? 'keep' : 'set')
           },
         }),
         h('div', { key: 'rows', className: compact ? 'mysql-form-row' : 'mysql-form-grid' }, [
@@ -246,7 +368,7 @@ window.__ModuleLoader__.load({
             key: 'maxRows',
             label: '单次查询行数上限',
             value: maxRows,
-            hint: '0 表示不限制；超过 5000 行时完整结果会落成 CSV 文件。',
+            hint: `0 表示不限制；超过 ${INLINE_ROW_LIMIT} 行时完整结果会写成工作区文件，模型只看前 ${PREVIEW_ROW_LIMIT} 行。`,
             onChange: setMaxRows,
           }),
           h(Field, {
@@ -256,6 +378,25 @@ window.__ModuleLoader__.load({
             onChange: setQueryTimeoutMs,
           }),
         ]),
+        compact
+          ? null
+          : h(Field, {
+            key: 'databases',
+            label: '允许访问的库（可选）',
+            value: databasesText,
+            hint: '逗号或空格分隔；留空表示除系统库外都可选。',
+            onChange: setDatabasesText,
+          }),
+        compact
+          ? null
+          : h(SelectField, {
+            key: 'exportFormat',
+            label: '导出格式',
+            value: exportFormat,
+            options: EXPORT_FORMATS,
+            hint: '结果落文件时使用；查询时也可以用 exportFormat 参数临时覆盖。',
+            onChange: setExportFormat,
+          }),
         compact
           ? null
           : h(Field, {
@@ -270,13 +411,14 @@ window.__ModuleLoader__.load({
             key: 'save',
             type: 'button',
             className: 'mysql-form-save',
-            disabled: busy || !loaded,
+            disabled: busy || !loaded || !supported,
             onClick: save,
           }, busy ? '保存中…' : '保存'),
           h('button', {
             key: 'test',
             type: 'button',
             className: 'mysql-form-test',
+            disabled: busy || !loaded,
             onClick: test,
           }, '测试连接'),
           hasPassword
@@ -284,6 +426,7 @@ window.__ModuleLoader__.load({
               key: 'clear',
               type: 'button',
               className: 'mysql-form-test',
+              disabled: busy || !loaded,
               onClick: () => {
                 setPassword('')
                 setPasswordMode('clear')
@@ -293,6 +436,9 @@ window.__ModuleLoader__.load({
             }, '清除密码')
             : null,
         ]),
+        supported
+          ? null
+          : h('div', { key: 'supported', className: 'mysql-form-status mysql-db-note' }, '当前部署不能写入插件配置：请在 cordis.patch.yml 里改这一行。'),
         status.text === ''
           ? null
           : h('div', { key: 'status', className: statusClass }, status.text),
@@ -312,7 +458,13 @@ window.__ModuleLoader__.load({
       const rootRef = React.useRef(null)
 
       const refresh = React.useCallback(async () => {
-        if (sessionId === undefined || sessionId === null || sessionId === '') return
+        if (sessionId === undefined || sessionId === null || sessionId === '') {
+          setBound('')
+          setDatabases([])
+          setPhase('ready')
+          setNotice('会话还没创建：发送第一条消息后再选数据库。')
+          return
+        }
         try {
           const data = await readJson(`${STATE_URL}?sessionId=${encodeURIComponent(sessionId)}`)
           setBound(typeof data.bound === 'string' ? data.bound : '')
@@ -372,7 +524,7 @@ window.__ModuleLoader__.load({
             setNotice(typeof data.error === 'string' ? data.error : '绑定失败')
           }
         } catch (error) {
-          setNotice('绑定失败，请稍后再试')
+          setNotice(`绑定失败：${error && error.message ? error.message : '请稍后再试'}`)
         } finally {
           setBusy(false)
         }
@@ -389,6 +541,7 @@ window.__ModuleLoader__.load({
       const panel = open ? h('div', {
         className: `mysql-db-panel is-${placement}`,
         role: 'menu',
+        'aria-label': '选择本会话的 MySQL 数据库',
       }, [
         showConfig
           ? h('div', { key: 'config', style: { padding: '4px 8px 8px' } }, [
@@ -431,19 +584,22 @@ window.__ModuleLoader__.load({
               onClick: () => choose(database.name),
             }, [
               h('span', { key: 'name' }, database.name),
-              h('span', { key: 'meta', className: 'mysql-db-option-meta' }, `${database.tables} 张表`),
+              h('span', { key: 'meta', className: 'mysql-db-option-meta' },
+                `${database.tables} 张表${typeof database.sizeBytes === 'number' ? ` · ${formatSize(database.sizeBytes)}` : ''}`),
             ])),
             bound === ''
               ? null
               : h('button', {
                 key: 'unbind',
                 type: 'button',
+                role: 'menuitem',
                 className: 'mysql-db-option mysql-db-off',
                 onClick: () => choose(''),
               }, '解除本会话绑定'),
             h('button', {
               key: 'config',
               type: 'button',
+              role: 'menuitem',
               className: 'mysql-db-link',
               onClick: () => setShowConfig(true),
             }, '⚙ 连接设置（主机 / 账号 / 密码）'),
@@ -451,13 +607,13 @@ window.__ModuleLoader__.load({
       ]) : null
 
       return h('div', { className: 'mysql-db-root', ref: rootRef }, [
-        h('style', { key: 'style' }, STYLE),
         h('button', {
           key: 'chip',
           type: 'button',
           className: `mysql-db-chip${bound === '' ? '' : ' is-bound'}`,
           'aria-haspopup': 'menu',
           'aria-expanded': open,
+          'aria-label': '选择本会话要分析的 MySQL 数据库（只读）',
           title: '选择本会话要分析的 MySQL 数据库（只读）',
           disabled: busy || phase === 'loading',
           onClick: () => setOpen(value => !value),
@@ -468,18 +624,32 @@ window.__ModuleLoader__.load({
 
     function SettingsPage() {
       return h('div', { className: 'mysql-page' }, [
-        h('style', { key: 'style' }, STYLE),
         h('div', { key: 'title', className: 'mysql-page-title' }, 'MySQL 连接'),
         h('div', { key: 'text', className: 'mysql-page-text' }, '配置本机 MySQL 连接。插件只读：AI 只能 SELECT / SHOW / EXPLAIN，不会改数据。'),
         h(ConnectionForm, { key: 'form' }),
         h('div', { key: 'hint', className: 'mysql-page-hint' },
-          '每个对话各自绑定一个数据库：在输入框左侧点「🗄 选择数据库」，或输入 /db <库名>。密码保存在本机 profile，不会写进对话。行数上限填 0 表示不限制；结果超过 5000 行时，完整数据会写成工作区里的 CSV 文件。'),
+          '每个对话各自绑定一个数据库：在输入框左侧点「🗄 选择数据库」，或输入 /db <库名>。密码保存在本机 profile，不会写进对话。行数上限填 0 表示不限制；结果很大时会写成工作区里的 CSV / JSON / XLSX 文件。'),
       ])
     }
 
     return {
       inject: ['slots'],
       apply(ctx) {
+        // One stylesheet for every picker and settings page; removed with the
+        // plugin instead of being duplicated inside each component.
+        const installStyle = () => {
+          const style = document.createElement('style')
+          style.setAttribute('data-dsh-mysql', '')
+          style.textContent = STYLE
+          document.head.appendChild(style)
+          return () => style.remove()
+        }
+        try {
+          ctx.effect(installStyle)
+        } catch {
+          installStyle()
+        }
+
         const picker = placement => props => h(DatabasePicker, {
           sessionId: props.sessionId,
           placement,

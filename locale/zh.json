@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "MySQL 数据库",
-    "description": "让 AI 在当前对话中查询并分析本地 MySQL 的一个数据库（只读、按会话绑定）。",
+    "description": "让 AI 在当前对话中只读查询本地 MySQL：看结构/DDL、做字段画像、执行 SQL，结果可导出 CSV/JSON/XLSX。",
     "detail": "docs/DETAIL.md"
   }
 }
