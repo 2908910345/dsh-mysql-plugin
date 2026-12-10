@@ -1,5 +1,5 @@
 /**
- * Browser half of @local/dsh-mysql.
+ * Browser half of dsh-mysql-plugin.
  *
  * Two faces, both talking to the Host half over exact JSON routes:
  * - a database picker beside the composer (and on the new-session row);
@@ -11,7 +11,7 @@
  * web server — the picker hides itself instead of rendering a dead control.
  */
 window.__ModuleLoader__.load({
-  id: '@local/dsh-mysql',
+  id: 'dsh-mysql-plugin',
   factory(require) {
     const React = require('react')
     const h = React.createElement
@@ -693,7 +693,7 @@ window.__ModuleLoader__.load({
         // 0.2.2 and 0.2.3: the same page on this bundle's row in Plugins.
         injectSlot('plugins.bundle.config', () => ctx.slots.register({
           name: 'plugins.bundle.config',
-          key: '@local/dsh-mysql',
+          key: 'dsh-mysql-plugin',
           order: 22,
         }, SettingsPage))
       },

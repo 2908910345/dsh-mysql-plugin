@@ -1,5 +1,5 @@
 /**
- * @local/dsh-mysql — give the model a read-only window into one local MySQL
+ * dsh-mysql-plugin — give the model a read-only window into one local MySQL
  * database, chosen per conversation.
  *
  * Why it exists: without this plugin every "look at the data" request costs a
@@ -23,7 +23,7 @@
  *   `mysql_search`, `mysql_query`, `mysql_use_database`, and the `/db` human
  *   command. Both faces call the same Host helpers.
  *
- * @module @local/dsh-mysql
+ * @module dsh-mysql-plugin
  */
 
 import { createRequire } from 'node:module'
@@ -254,7 +254,7 @@ export function resolveConfig(config) {
  * @param token the per-process bridge token.
  */
 export function injectBridgeToken(html, token) {
-  const payload = JSON.stringify({ token, plugin: '@local/dsh-mysql' })
+  const payload = JSON.stringify({ token, plugin: 'dsh-mysql-plugin' })
   const script = `<script>window.__DSH_MYSQL_BRIDGE__=${payload};</script>`
   return html.includes('</body>') ? html.replace('</body>', `${script}</body>`) : `${html}${script}`
 }
@@ -1255,7 +1255,7 @@ export function apply(ctx, config) {
       table.push({
         kind: 'global',
         name: '__DSH_MYSQL_BRIDGE__',
-        value: { token: bridgeToken, plugin: '@local/dsh-mysql' },
+        value: { token: bridgeToken, plugin: 'dsh-mysql-plugin' },
       })
     }), 'mysql-db: publish the bridge token row')
 
@@ -1463,7 +1463,7 @@ export function apply(ctx, config) {
   })
 
   ctx.inject(['commands'], commandCtx => commandCtx.commands.register({
-    definitionId: '@local/dsh-mysql',
+    definitionId: 'dsh-mysql-plugin',
     name: 'db',
     description: '选择或查看本会话的 MySQL 数据库（/db、/db list、/db 库名、/db off）',
     input: { hint: '[list|status|off|库名]' },

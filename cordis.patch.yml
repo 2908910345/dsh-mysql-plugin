@@ -4,7 +4,7 @@
 # as a form.
 - insert:
     - id: mysql-db
-      name: '@local/dsh-mysql'
+      name: 'dsh-mysql-plugin'
       config:
         host: 127.0.0.1
         port: 3306

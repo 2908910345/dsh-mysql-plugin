@@ -1,4 +1,4 @@
-# @local/dsh-mysql
+# dsh-mysql-plugin
 
 一个 DeepSeek Harness（DSH）插件：让 AI 在**每个对话里绑定一个本地 MySQL 数据库**，直接查结构、跑只读 SQL、做字段画像，结果太大时自动落成工作区文件。不需要临时写脚本，密码也不会进对话。
 
@@ -12,21 +12,34 @@
 
 ## 安装
 
-### 方式一：从 GitHub 安装（装到别的机器）
+### 方式一：从 npm 安装（推荐）
 
-1. 把本目录推到 GitHub，例如 `https://github.com/2908910345/dsh-mysql-plugin`。
-2. 在目标机器打开 DSH 的 **插件（Plugins）→ 添加插件**，安装来源填 Git 地址：
+在 DSH 的 **插件（Plugins）→ 添加插件** 里填：
 
-   ```
-   https://github.com/2908910345/dsh-mysql-plugin
-   ```
+```
+dsh-mysql-plugin@0.3.1
+```
 
-   也可以填 `github:2908910345/dsh-mysql-plugin`，或者指定分支/提交：`https://github.com/2908910345/dsh-mysql-plugin#v0.3.0`。
-   安装器会用 `git ls-remote` 检查仓库可达性，然后交给 pnpm 安装，依赖（`mysql2`）会一起装好。
+或只填 `dsh-mysql-plugin`（取最新版）。安装后新开一个对话，在输入框左侧点 `🗄 选择数据库`；第一次使用先在配置里填账号密码。
 
-3. 装好后新开一个对话，在输入框左侧点 `🗄 选择数据库`；第一次使用先在配置里填账号密码。
+从 npm 安装的包，插件页点「刷新」时会检查 npm 上的新版本，有新版会显示「可更新 / 更新到」。
 
-### 方式二：本地目录安装（开发用）
+> 0.3.1 起包名从 `@local/dsh-mysql` 改为 `dsh-mysql-plugin`。装过旧包的话，先在插件页移除旧包再装新版，两个包名不要同时启用。
+
+### 方式二：从 GitHub 安装
+
+在 **插件 → 添加插件** 里填 Git 地址：
+
+```
+https://github.com/2908910345/dsh-mysql-plugin
+```
+
+也可以填 `github:2908910345/dsh-mysql-plugin`，或者固定到标签/提交：`https://github.com/2908910345/dsh-mysql-plugin#v0.3.1`。
+安装器会用 `git ls-remote` 检查仓库可达性，然后交给 pnpm 安装，依赖（`mysql2`）会一起装好。
+
+> Git 安装的包 DSH **不会**自动检查新提交；分支/标签 spec 也不能用插件页的「更新」。升级时要先移除再安装，或改用 npm 版本。
+
+### 方式三：本地目录安装（开发用）
 
 **插件 → 添加插件 → 选择本地目录**（指向本目录），或让 agent 用 `plugin_manager` 的 `install_bundle`。
 
